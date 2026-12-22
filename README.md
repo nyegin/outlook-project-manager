@@ -4,7 +4,21 @@ Yeni Outlook için kişisel proje yönetimi: maili göreve çevir veya mevcut g�
 proje ve proje dışı görevler, hesaba göre ayırma, Gantt (sürükle-bırak, bağımlılık, kritik yol), kaynak yükü,
 durum raporu maili. Sunucu ve veritabanı yok; veriler kullanıcının bilgisayarında kalır.
 
-## Kurulum
+## Klasik Outlook (Gmail dahil her hesap)
+
+Klasik Outlook (Windows, Office 2016 ve sonrası) için COM eklentisi `classic/` klasöründe. Gmail, Outlook.com
+ve iş hesaplarının hepsinde çalışır; tüm hesaplardaki görevler tek yerde toplanır. Arayüz bu depodaki web arayüzünün
+aynısıdır ve internetsiz çalışır. Veriler `%LOCALAPPDATA%\ProjeYonetimi` klasöründe kalır.
+
+Kurulum (.NET SDK gerekir, yönetici izni gerekmez):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File classic\install.ps1
+```
+
+Kaldırma: `classic\uninstall.ps1` (görev verileri silinmez).
+
+## Yeni Outlook / Outlook web (yalnızca Microsoft posta kutuları)
 
 1. [manifest.xml](https://nyegin.github.io/outlook-project-manager/manifest.xml) dosyasını indirin.
 2. Outlook › Uygulamalar › Eklentilerim › Özel eklenti ekle › Dosyadan ekle ile yükleyin.

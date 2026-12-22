@@ -2,10 +2,18 @@
 // böylece eklenti Outlook'a yüklenmeden de denenebilir.
 import { addDays, today, esc } from './util.js';
 
-let mode = 'browser'; // 'outlook' | 'dialog' | 'browser'
+let mode = 'browser'; // 'outlook' | 'dialog' | 'classic' | 'browser'
 let dialog = null;
 
+// Klasik Outlook eklentisi arayüzü WebView2 içinde açar ve "pm" adlı bir köprü verir.
+const pm = window.chrome && window.chrome.webview && window.chrome.webview.hostObjects ? window.chrome.webview.hostObjects.pm : null;
+let classicAccount = { email: '', name: '' };
+
 export function ready(role = 'taskpane') {
+  if (pm) {
+    mode = 'classic';
+    return pm.GetAccount().then((s) => { try { classicAccount = JSON.parse(s); } catch { /* boş kalır */ } return mode; }, () => mode);
+  }
   return new Promise((resolve) => {
     const done = (info) => {
       if (role === 'dialog' && window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent && isInOffice()) mode = 'dialog';
@@ -20,11 +28,13 @@ export function ready(role = 'taskpane') {
 function isInOffice() {
   try { return !!(window.Office && Office.context && Office.context.diagnostics); } catch { return false; }
 }
-export const inOutlook = () => mode === 'outlook';
+// "Outlook içinde mi": web eklentisi ya da klasik Outlook eklentisi.
+export const inOutlook = () => mode === 'outlook' || mode === 'classic';
 export const inDialog = () => mode === 'dialog';
 export const hostMode = () => mode;
 
 export function account() {
+  if (mode === 'classic') return classicAccount;
   if (mode === 'outlook') {
     const p = Office.context.mailbox.userProfile;
     return { email: realAddress(p.emailAddress || '', p.displayName || ''), name: p.displayName || '' };
@@ -55,6 +65,11 @@ function realAddress(email, displayName) {
 
 // Açık mailin bilgileri. Mail seçili değilse null.
 export async function currentMail() {
+  if (mode === 'classic') {
+    const s = await pm.GetMail();
+    if (!s) return null;
+    try { return JSON.parse(s); } catch { return null; }
+  }
   if (mode !== 'outlook') {
     return {
       itemId: 'demo-' + today(), conversationId: 'conv-vg', subject: 'Ynt: Pazar inceleme ve portföy oluşturma',
@@ -84,6 +99,7 @@ export async function currentMail() {
 
 // Yan panel sabitlenmişken başka maile geçilince çağrılır.
 export function onItemChanged(fn) {
+  if (mode === 'classic') { window.addEventListener('pm-item-changed', () => fn()); return; }
   if (mode !== 'outlook') return;
   try { Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => fn()); } catch (e) { console.warn(e); }
 }
@@ -138,6 +154,7 @@ export const _test = { guessRelative };
 
 // Maili Outlook'ta aç.
 export function openMail(itemId) {
+  if (mode === 'classic') { pm.OpenMail(itemId); return true; }
   if (mode === 'outlook') { try { Office.context.mailbox.displayMessageForm(itemId); } catch (e) { console.warn(e); } return true; }
   if (mode === 'dialog') { Office.context.ui.messageParent(JSON.stringify({ type: 'openMail', itemId })); return true; }
   return false;
@@ -145,6 +162,7 @@ export function openMail(itemId) {
 
 // Yeni mail penceresi aç (gönderilmez; kullanıcı kontrol edip gönderir).
 export function newMessage({ to = [], subject = '', html = '' }) {
+  if (mode === 'classic') { pm.NewMessage(to.join('; '), subject, html); return 'outlook'; }
   if (mode === 'outlook') {
     Office.context.mailbox.displayNewMessageForm({ toRecipients: to, subject, htmlBody: html });
     return 'outlook';
@@ -162,6 +180,7 @@ export function newMessage({ to = [], subject = '', html = '' }) {
 
 // Proje penceresini aç. Outlook'ta büyük bir iletişim kutusu olarak, tarayıcıda yeni sekmede.
 export function openWindow(view = '') {
+  if (mode === 'classic') { pm.OpenWindow(view || ''); return; }
   const url = new URL('app.html' + (view ? '#' + view : ''), location.href).href;
   if (mode !== 'outlook') { window.open(url, '_blank'); return; }
   Office.context.ui.displayDialogAsync(url, { height: 92, width: 92, displayInIframe: false }, (r) => {
