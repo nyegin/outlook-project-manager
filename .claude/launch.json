@@ -1,0 +1,7 @@
+﻿{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "addin", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "port": 3000 },
+    { "name": "addin-https", "runtimeExecutable": "node", "runtimeArgs": ["server.js", "--https"], "port": 3443, "url": "https://localhost:3443", "autoPort": false }
+  ]
+}

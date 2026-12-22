@@ -1,0 +1,14 @@
+﻿{
+  "name": "outlook-proje-yonetimi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yeni Outlook için kişisel proje yönetimi eklentisi (sunucusuz, veritabanısız).",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "start:https": "node server.js --https",
+    "certs": "npx office-addin-dev-certs install",
+    "validate": "npx office-addin-manifest validate docs/manifest.xml"
+  },
+  "license": "MIT"
+}
