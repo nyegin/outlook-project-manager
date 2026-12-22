@@ -88,7 +88,7 @@ export function onItemChanged(fn) {
   try { Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => fn()); } catch (e) { console.warn(e); }
 }
 
-// Maildeki tarihlerden son tarih tahmini: "05.12.2026", "5/12/2026", "5 Aralık".
+// Maildeki tarihlerden son tarih tahmini: "05.12.2026", "5/12/2026", "5 Aralık", sonra göreli ifadeler.
 const AYLAR = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık'];
 export function guessDue(text) {
   const t = String(text || '').toLocaleLowerCase('tr');
@@ -106,11 +106,35 @@ export function guessDue(text) {
     if (iso < now) iso = `${y + 1}${iso.slice(4)}`;
     return iso;
   }
-  if (/\byarın\b/.test(t)) return addDays(now, 1);
-  if (/\bbu hafta\b/.test(t)) { const d = new Date(); const fri = addDays(now, (5 - d.getDay() + 7) % 7); return fri; }
-  if (/\bgelecek hafta\b|\bhaftaya\b/.test(t)) return addDays(now, 7);
+  return guessRelative(t, now);
+}
+
+// Göreli ifadeler: "cuma", "cumaya kadar", "haftaya salı", "yarın", "3 gün içinde", "ay sonu".
+// JS'deki \b Türkçe harfleri (ı, ş, ç...) tanımadığı için kelime sınırını harf sınıfıyla kuruyoruz.
+const GUNLER = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi']; // getDay() sırası
+const W = (s) => new RegExp(`(?<!\\p{L})(?:${s})`, 'u');
+function guessRelative(t, now) {
+  const dow = new Date(`${now}T12:00:00`).getDay();
+  const nextDow = (target, extraWeek) => {
+    let diff = (target - dow + 7) % 7;
+    if (extraWeek) diff += 7;
+    return addDays(now, diff);
+  };
+  if (W('öbür gün|ertesi gün').test(t)) return addDays(now, 2);
+  if (W('yarın').test(t)) return addDays(now, 1);
+  if (W('bugün|gün sonuna|akşama kadar').test(t)) return now;
+  let m = t.match(W('(\\d{1,2})\\s*(gün|hafta)\\s*(içinde|içerisinde|sonra)'));
+  if (m) return addDays(now, Number(m[1]) * (m[2] === 'hafta' ? 7 : 1));
+  if (W('ay sonu').test(t)) { const d = new Date(`${now}T12:00:00`); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0); return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`; }
+  // Gün adı: uzun adlar önce denenir ki "cumartesi" "cuma", "pazartesi" "pazar" sanılmasın.
+  m = t.match(W('(haftaya|gelecek hafta|önümüzdeki hafta)?\\s*(pazartesi|cumartesi|çarşamba|perşembe|salı|cuma|pazar)(?:ya|ye|yı|yi|nın|nin|dan|den|a|e|ı|i)?(?!\\p{L})'));
+  if (m) return nextDow(GUNLER.indexOf(m[2]), !!m[1]);
+  if (W('hafta sonu|haftasonu').test(t)) return nextDow(6, false);
+  if (W('bu hafta').test(t)) return nextDow(5, false);
+  if (W('gelecek hafta|haftaya|önümüzdeki hafta').test(t)) return addDays(now, 7);
   return null;
 }
+export const _test = { guessRelative };
 
 // Maili Outlook'ta aç.
 export function openMail(itemId) {
