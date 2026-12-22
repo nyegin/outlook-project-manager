@@ -48,6 +48,15 @@ namespace ProjeYonetimi
             // Outlook'a erişen köprü yalnızca kendi arayüzümüze açık: başka bir adrese gidilmesine izin verme.
             core.NavigationStarting += (s, e) => { if (!IsOwn(e.Uri)) e.Cancel = true; };
             core.FrameNavigationStarting += (s, e) => { if (!IsOwn(e.Uri)) e.Cancel = true; };
+            // Sayfa dışarıdan hiçbir şey (betik, görsel, istek) yükleyemesin: köprüye yalnızca kendi kodumuz erişir.
+            // (Web sürümünün kullandığı office.js burada gereksizdir ve engellenir.)
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += (s, e) =>
+            {
+                string uri = e.Request.Uri;
+                if (IsOwn(uri) || uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+            };
             core.AddHostObjectToScript("pm", bridge);
             bridge.Core = core;
             core.Settings.AreDevToolsEnabled = true;
